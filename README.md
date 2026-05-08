@@ -62,7 +62,13 @@ In your GitHub repo → Settings → Secrets and variables → Actions, add:
 
 - `MONITOR_SECRET` — must match the `NUXT_MONITOR_SECRET` value set on the Worker
 
-The Action runs automatically every 10 minutes. Trigger it manually on the Actions tab to verify before the first scheduled run.
+The Action runs automatically every 10 minutes. To trigger it manually for testing:
+
+```bash
+gh workflow run monitor.yml --repo ishapiro/site-monitor
+```
+
+Or go to **GitHub → Actions → Site Monitor → Run workflow**. Check the run log to confirm sites are reachable and the API returns `{"ok":true}`.
 
 ---
 
