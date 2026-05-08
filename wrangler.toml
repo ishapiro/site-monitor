@@ -1,0 +1,24 @@
+name = "site-monitor"
+main = ".output/server/index.mjs"
+compatibility_date = "2025-01-20"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[[routes]]
+pattern = "site-monitor.cogitations.com"
+custom_domain = true
+
+[assets]
+directory = ".output/public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "site-monitor-db"
+database_id = "a1d4dd84-d604-4bde-a506-f263977e9cd6"
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true

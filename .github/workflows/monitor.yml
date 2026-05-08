@@ -1,0 +1,58 @@
+name: Site Monitor
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+# To add a site: add its hostname (no https://) to the SITES variable below.
+env:
+  SITES: "cogitations.com makewithtech.com forum.makewithtech.com backtick.live"
+  API_URL: "https://site-monitor.cogitations.com/api/check"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check sites and report
+        env:
+          MONITOR_SECRET: ${{ secrets.MONITOR_SECRET }}
+        run: |
+          RESULTS="["
+          SEP=""
+
+          for SITE in $SITES; do
+            URL="https://$SITE"
+            START_MS=$(date +%s%3N)
+            HTTP_CODE=$(curl -o /dev/null -s -w "%{http_code}" --max-time 10 "$URL" || echo "000")
+            END_MS=$(date +%s%3N)
+            RESPONSE_MS=$((END_MS - START_MS))
+            STATUS_CODE=$((HTTP_CODE + 0))
+
+            if [ "$STATUS_CODE" -ge 200 ] && [ "$STATUS_CODE" -lt 400 ]; then
+              IS_UP="true"
+            else
+              IS_UP="false"
+            fi
+
+            RESULTS="${RESULTS}${SEP}{\"url\":\"${URL}\",\"is_up\":${IS_UP},\"response_ms\":${RESPONSE_MS},\"status_code\":${STATUS_CODE}}"
+            SEP=","
+          done
+
+          RESULTS="${RESULTS}]"
+          echo "Payload: {\"results\":${RESULTS}}"
+
+          RESPONSE=$(curl -s -w "\n%{http_code}" -X POST \
+            -H "Content-Type: application/json" \
+            -H "X-Monitor-Secret: $MONITOR_SECRET" \
+            -d "{\"results\":${RESULTS}}" \
+            "$API_URL")
+
+          HTTP_STATUS=$(echo "$RESPONSE" | tail -1)
+          BODY=$(echo "$RESPONSE" | head -1)
+          echo "API response ($HTTP_STATUS): $BODY"
+
+          if [ "$HTTP_STATUS" != "200" ]; then
+            echo "ERROR: API returned status $HTTP_STATUS"
+            exit 1
+          fi
