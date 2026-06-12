@@ -7,7 +7,7 @@ on:
 
 # To add a site: add its hostname (no https://) to the SITES variable below.
 env:
-  SITES: "cogitations.com makewithtech.com forum.makewithtech.com backtick.live"
+  SITES: "cogitations.com makewithtech.com forum.makewithtech.com backtick.live jewish-fun.cogitations.com"
   API_URL: "https://site-monitor.cogitations.com/api/check"
 
 jobs:
