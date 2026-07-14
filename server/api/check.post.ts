@@ -21,22 +21,38 @@ export default defineEventHandler(async (event) => {
 
     await db.prepare('INSERT OR IGNORE INTO sites (url, name) VALUES (?, ?)').bind(result.url, name).run()
 
-    const site = await db.prepare('SELECT id FROM sites WHERE url = ?').bind(result.url).first<{ id: number }>()
+    const site = await db
+      .prepare('SELECT id, down_streak, last_alert_at FROM sites WHERE url = ?')
+      .bind(result.url)
+      .first<{ id: number; down_streak: number; last_alert_at: number | null }>()
     if (!site) continue
-
-    const lastCheck = await db
-      .prepare('SELECT is_up FROM checks WHERE site_id = ? ORDER BY checked_at DESC LIMIT 1')
-      .bind(site.id)
-      .first<{ is_up: number }>()
 
     await db
       .prepare('INSERT INTO checks (site_id, checked_at, is_up, response_ms, status_code) VALUES (?, ?, ?, ?, ?)')
       .bind(site.id, now, result.is_up ? 1 : 0, result.response_ms, result.status_code)
       .run()
 
-    // Alert only when status changes from UP to DOWN
-    if (lastCheck && lastCheck.is_up === 1 && !result.is_up) {
-      await sendDownAlert(result.url)
+    if (result.is_up) {
+      if (site.down_streak > 0) {
+        await db
+          .prepare('UPDATE sites SET down_streak = 0, last_alert_at = NULL WHERE id = ?')
+          .bind(site.id)
+          .run()
+      }
+    } else {
+      const newStreak = site.down_streak + 1
+      const dayMs = 24 * 60 * 60 * 1000
+      const shouldAlert = newStreak <= 3 || site.last_alert_at === null || now - site.last_alert_at >= dayMs
+
+      if (shouldAlert) {
+        await sendDownAlert(result.url)
+        await db
+          .prepare('UPDATE sites SET down_streak = ?, last_alert_at = ? WHERE id = ?')
+          .bind(newStreak, now, site.id)
+          .run()
+      } else {
+        await db.prepare('UPDATE sites SET down_streak = ? WHERE id = ?').bind(newStreak, site.id).run()
+      }
     }
   }
 

@@ -8,6 +8,8 @@
     "deploy": "npm run build && npx wrangler deploy",
     "db:migrate": "wrangler d1 execute site-monitor-db --local --file drizzle/migrations/0001_Initial_Schema.sql --yes",
     "db:migrate:remote": "wrangler d1 execute site-monitor-db --remote --file drizzle/migrations/0001_Initial_Schema.sql --yes",
+    "db:migrate:0002": "wrangler d1 execute site-monitor-db --local --file drizzle/migrations/0002_Add_Alert_Tracking.sql --yes",
+    "db:migrate:0002:remote": "wrangler d1 execute site-monitor-db --remote --file drizzle/migrations/0002_Add_Alert_Tracking.sql --yes",
     "postinstall": "node -e \"const fs=require('fs'),p='node_modules/@cloudflare/unenv-preset/package.json';try{const j=JSON.parse(fs.readFileSync(p,'utf8'));if(j.sideEffects===false){delete j.sideEffects;fs.writeFileSync(p,JSON.stringify(j,null,2)+'\\n');console.log('[postinstall] Patched @cloudflare/unenv-preset')}}catch(e){}\""
   },
   "dependencies": {

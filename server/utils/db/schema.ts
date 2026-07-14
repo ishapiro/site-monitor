@@ -4,6 +4,8 @@ export const sites = sqliteTable('sites', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   url: text('url').notNull().unique(),
   name: text('name').notNull(),
+  downStreak: integer('down_streak').notNull().default(0),
+  lastAlertAt: integer('last_alert_at'),
 })
 
 export const checks = sqliteTable('checks', {
