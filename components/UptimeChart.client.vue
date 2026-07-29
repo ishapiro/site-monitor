@@ -1,8 +1,27 @@
 <script setup lang="ts">
-import { Bar } from 'vue-chartjs'
-import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Tooltip } from 'chart.js'
+import { Chart } from 'vue-chartjs'
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  BarController,
+  LineElement,
+  PointElement,
+  LineController,
+  Tooltip,
+} from 'chart.js'
 
-ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip)
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  BarController,
+  LineElement,
+  PointElement,
+  LineController,
+  Tooltip,
+)
 
 defineProps<{ data: object | null }>()
 
@@ -19,6 +38,14 @@ const options = {
       },
       grid: { color: '#f3f4f6' },
     },
+    y1: {
+      position: 'right',
+      beginAtZero: true,
+      ticks: {
+        callback: (v: number | string) => `${v}ms`,
+      },
+      grid: { display: false },
+    },
     x: {
       ticks: { maxTicksLimit: 14, maxRotation: 45 },
       grid: { display: false },
@@ -28,7 +55,8 @@ const options = {
     legend: { display: false },
     tooltip: {
       callbacks: {
-        label: (ctx: any) => `${ctx.raw}% uptime`,
+        label: (ctx: any) =>
+          ctx.dataset.yAxisID === 'y1' ? `${ctx.raw}ms avg response` : `${ctx.raw}% uptime`,
       },
     },
   },
@@ -36,5 +64,5 @@ const options = {
 </script>
 
 <template>
-  <Bar v-if="data" :data="data" :options="options" />
+  <Chart v-if="data" type="bar" :data="data" :options="options" />
 </template>

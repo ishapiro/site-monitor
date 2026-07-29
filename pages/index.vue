@@ -10,11 +10,19 @@ interface Site {
 }
 
 interface HistoryPoint {
-  hour_ts: number
+  bucket_ts: number
   uptime_pct: number
   avg_ms: number | null
   check_count: number
 }
+
+type RangeKey = '7d' | '30d' | '1y'
+
+const RANGES: { key: RangeKey, label: string, caption: string }[] = [
+  { key: '7d', label: 'Last 7 Days', caption: 'Uptime % and avg response time, per hour — last 7 days' },
+  { key: '30d', label: 'Last 30 Days', caption: 'Uptime % and avg response time, per day — last 30 days' },
+  { key: '1y', label: 'Last Year', caption: 'Uptime % and avg response time, per week — last year' },
+]
 
 const { data: sites, status, refresh } = useFetch<Site[]>('/api/sites', { server: false })
 
@@ -24,38 +32,71 @@ onMounted(() => {
 })
 
 const selectedSiteUrl = ref<string | null>(null)
+const activeRange = ref<RangeKey>('7d')
 const history = ref<HistoryPoint[] | null>(null)
 const historyLoading = ref(false)
 
-async function selectSite(url: string) {
-  if (selectedSiteUrl.value === url) return
-  selectedSiteUrl.value = url
+async function loadHistory() {
+  if (!selectedSiteUrl.value) return
   historyLoading.value = true
   history.value = null
   try {
-    history.value = await $fetch<HistoryPoint[]>(`/api/history?url=${encodeURIComponent(url)}`)
+    history.value = await $fetch<HistoryPoint[]>(
+      `/api/history?url=${encodeURIComponent(selectedSiteUrl.value)}&range=${activeRange.value}`,
+    )
   } finally {
     historyLoading.value = false
   }
 }
 
+function selectSite(url: string) {
+  if (selectedSiteUrl.value === url) return
+  selectedSiteUrl.value = url
+  loadHistory()
+}
+
+function selectRange(key: RangeKey) {
+  if (activeRange.value === key) return
+  activeRange.value = key
+  loadHistory()
+}
+
 const chartData = computed(() => {
   if (!history.value?.length) return null
   return {
-    labels: history.value.map(h => formatHour(h.hour_ts)),
-    datasets: [{
-      label: 'Uptime %',
-      data: history.value.map(h => h.uptime_pct),
-      backgroundColor: history.value.map(h =>
-        h.uptime_pct >= 99 ? '#22c55e' : h.uptime_pct > 0 ? '#eab308' : '#ef4444',
-      ),
-      borderRadius: 2,
-    }],
+    labels: history.value.map(h => formatBucket(h.bucket_ts)),
+    datasets: [
+      {
+        label: 'Uptime %',
+        data: history.value.map(h => h.uptime_pct),
+        backgroundColor: history.value.map(h =>
+          h.uptime_pct >= 99 ? '#22c55e' : h.uptime_pct > 0 ? '#eab308' : '#ef4444',
+        ),
+        borderRadius: 2,
+        yAxisID: 'y',
+        order: 2,
+      },
+      {
+        type: 'line' as const,
+        label: 'Avg response time',
+        data: history.value.map(h => h.avg_ms),
+        borderColor: '#3b82f6',
+        backgroundColor: '#3b82f6',
+        pointRadius: 2,
+        tension: 0.3,
+        yAxisID: 'y1',
+        order: 1,
+        spanGaps: true,
+      },
+    ],
   }
 })
 
-function formatHour(ts: number) {
-  return new Date(ts).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', hour12: true })
+function formatBucket(ts: number) {
+  if (activeRange.value === '7d') {
+    return new Date(ts).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', hour12: true })
+  }
+  return new Date(ts).toLocaleString('en-US', { month: 'short', day: 'numeric' })
 }
 
 function formatMs(ms: number | null) {
@@ -117,7 +158,24 @@ function formatTime(ts: number | null) {
         <h2 class="text-lg font-semibold text-gray-900 mb-1">
           {{ selectedSiteUrl }}
         </h2>
-        <p class="text-sm text-gray-400 mb-4">Uptime % per hour — last 7 days</p>
+
+        <div class="flex gap-1 mb-4 border-b border-gray-100">
+          <button
+            v-for="r in RANGES"
+            :key="r.key"
+            class="px-3 py-2 text-sm font-medium border-b-2 -mb-px transition-colors"
+            :class="activeRange === r.key
+              ? 'border-blue-500 text-blue-600'
+              : 'border-transparent text-gray-400 hover:text-gray-600'"
+            @click="selectRange(r.key)"
+          >
+            {{ r.label }}
+          </button>
+        </div>
+
+        <p class="text-sm text-gray-400 mb-4">
+          {{ RANGES.find(r => r.key === activeRange)?.caption }}
+        </p>
 
         <div v-if="historyLoading" class="h-64 flex items-center justify-center text-gray-400">
           Loading...
