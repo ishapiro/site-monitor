@@ -42,15 +42,25 @@ jobs:
           RESULTS="${RESULTS}]"
           echo "Payload: {\"results\":${RESULTS}}"
 
-          RESPONSE=$(curl -s -w "\n%{http_code}" -X POST \
-            -H "Content-Type: application/json" \
-            -H "X-Monitor-Secret: $MONITOR_SECRET" \
-            -d "{\"results\":${RESULTS}}" \
-            "$API_URL")
-
-          HTTP_STATUS=$(echo "$RESPONSE" | tail -1)
-          BODY=$(echo "$RESPONSE" | head -1)
-          echo "API response ($HTTP_STATUS): $BODY"
+          # Retry the report a few times: the Worker/D1 occasionally returns a
+          # transient 5xx, which used to fail the whole run.
+          HTTP_STATUS=000
+          for ATTEMPT in 1 2 3 4; do
+            HTTP_STATUS=$(curl -s -o response.txt -w "%{http_code}" --max-time 30 -X POST \
+              -H "Content-Type: application/json" \
+              -H "X-Monitor-Secret: $MONITOR_SECRET" \
+              -d "{\"results\":${RESULTS}}" \
+              "$API_URL" || true)
+            echo "API response attempt $ATTEMPT ($HTTP_STATUS): $(cat response.txt 2>/dev/null)"
+            if [ "$HTTP_STATUS" = "200" ]; then
+              break
+            fi
+            # Don't retry client errors (e.g. 401 bad secret) — they won't fix themselves.
+            if [ "$HTTP_STATUS" -ge 400 ] && [ "$HTTP_STATUS" -lt 500 ]; then
+              break
+            fi
+            sleep $((ATTEMPT * 10))
+          done
 
           if [ "$HTTP_STATUS" != "200" ]; then
             echo "ERROR: API returned status $HTTP_STATUS"
